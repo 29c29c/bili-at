@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "一键打开 B 站 @我的",
+  "version": "1.0.0",
+  "description": "在哔哩哔哩消息中心按未读数或自选数量，将最新的 @ 消息逐条打开到后台标签页。",
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [{
+    "matches": ["https://message.bilibili.com/*"],
+    "run_at": "document_start",
+    "js": ["feed.js", "content.js"]
+  }]
+}

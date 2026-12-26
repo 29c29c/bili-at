@@ -1,0 +1,17 @@
+# macOS
+.DS_Store
+
+# Chrome 扩展打包产物和签名私钥
+/bili-at.zip
+/*.crx
+/*.pem
+
+# 本地依赖和日志
+node_modules/
+*.log
+
+# Playwright 测试产物，保留测试脚本和 README 预览图
+/playwright-report/
+/test-results/
+/output/playwright/*.png
+!/output/playwright/initial.png
