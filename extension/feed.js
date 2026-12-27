@@ -44,6 +44,31 @@ const biliAt = (() => {
     return url.href;
   }
 
+  // 每次从当前时间重新计时，后台标签页恢复运行时不会集中补开。
+  function wait(seconds, signal, update) {
+    return new Promise((resolve, reject) => {
+      signal.throwIfAborted();
+      const end = performance.now() + seconds * 1000;
+      let timer;
+      function cancel() {
+        clearTimeout(timer);
+        reject(signal.reason);
+      }
+      function tick() {
+        const left = end - performance.now();
+        if (left <= 0) {
+          signal.removeEventListener('abort', cancel);
+          resolve();
+          return;
+        }
+        update?.(Math.ceil(left / 1000));
+        timer = setTimeout(tick, Math.min(1000, Math.ceil(left)));
+      }
+      signal.addEventListener('abort', cancel, { once: true });
+      tick();
+    });
+  }
+
   async function collect(count, signal, progress) {
     const url = new URL('https://api.bilibili.com/x/msgfeed/at?platform=web&build=0&mobi_app=web');
     const ids = new Set();
@@ -73,9 +98,10 @@ const biliAt = (() => {
       cursors.add(key);
       url.searchParams.set('id', cursor.id);
       url.searchParams.set('at_time', cursor.time);
+      await wait(3, signal);
     }
     return { links, found: ids.size };
   }
 
-  return { unread, collect, detailUrl };
+  return { unread, collect, detailUrl, wait };
 })();

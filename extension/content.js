@@ -61,19 +61,20 @@
         section { gap:12px; color:var(--text2,#61666d); white-space:nowrap;
           font:13px/1.4 system-ui,"PingFang SC","Microsoft YaHei",sans-serif; }
         label { gap:6px; }
-        input,button { box-sizing:border-box; height:28px; border-radius:6px; font:inherit; }
-        input { width:60px; color:var(--text1,#18191c); text-align:center;
+        input,select,button { box-sizing:border-box; height:28px; border-radius:6px; font:inherit; }
+        input,select { width:60px; color:var(--text1,#18191c); text-align:center;
           font-variant-numeric:tabular-nums; font-weight:600; background:var(--bg2,#f6f7f8);
           border:1px solid var(--line_regular,#e3e5e7); padding:0 4px; }
         input::-webkit-inner-spin-button { appearance:none; }
-        input:focus-visible,button:focus-visible { outline:2px solid #00aeec; outline-offset:2px; }
+        select { width:70px; cursor:pointer; }
+        :focus-visible { outline:2px solid #00aeec; outline-offset:2px; }
         button { gap:5px; padding:0 12px; background:#008abe; color:white; border:0;
           font-weight:500; cursor:pointer; transition:background .15s; }
         button:hover { background:#0076a3; }
         button:disabled { opacity:.55; cursor:default; }
         button.stop { background:#c53f65; }
-        output { font-size:12px; }
-        @media(max-width:760px) {
+        output { font-size:12px; font-variant-numeric:tabular-nums; }
+        @media(max-width:940px) {
           output:not(:empty) { position:absolute; top:36px; right:0; padding:5px 9px;
             background:var(--bg1,#fff); border-radius:6px; box-shadow:0 2px 8px #17415d26; }
         }
@@ -82,6 +83,11 @@
         <output aria-live="polite"></output>
         <label>最新<input type="number" min="1" step="1" required placeholder="数量"
           aria-label="打开最新几条" title="自动填入未读数，也可以手动修改">条</label>
+        <label>间隔<select aria-label="标签页打开间隔">
+          <option value="15">15 秒</option>
+          <option value="30">30 秒</option>
+          <option value="60">60 秒</option>
+        </select></label>
         <button type="button" disabled>
           <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor"
             stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -91,6 +97,7 @@
         </button>
       </section>`;
     const input = root.querySelector('input');
+    const interval = root.querySelector('select');
     const button = root.querySelector('button');
     const status = root.querySelector('output');
     const title = button.querySelector('span');
@@ -129,11 +136,13 @@
         return;
       }
       const count = input.valueAsNumber;
+      const seconds = Number(interval.value);
       edited = true;
       running = new AbortController();
       const { signal } = running;
       let opened = 0;
       input.disabled = true;
+      interval.disabled = true;
       button.classList.add('stop');
       title.textContent = '停止';
       status.value = `读取中 0/${count}`;
@@ -142,11 +151,15 @@
           status.value = `读取中 ${n}/${count}`;
         });
         for (const url of links) {
+          if (opened > 0) {
+            await biliAt.wait(seconds, signal, remaining => {
+              status.value = `已打开 ${opened}/${links.length}，${remaining} 秒后打开下一条`;
+            });
+          }
           signal.throwIfAborted();
           const ok = await chrome.runtime.sendMessage({ type: 'open-at', url });
           if (!ok) throw new Error('创建标签页失败');
           status.value = `已打开 ${++opened}/${links.length}`;
-          if (opened < links.length) await new Promise(resolve => setTimeout(resolve, 120));
         }
         status.value = [
           `已打开 ${opened} 条`,
@@ -160,6 +173,7 @@
       } finally {
         running = null;
         input.disabled = false;
+        interval.disabled = false;
         button.classList.remove('stop');
         title.textContent = '一键打开';
         if (opened) {

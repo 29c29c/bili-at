@@ -13,10 +13,22 @@ function mock(...pages) {
     assert.ok(data, '请求了多余的页面');
     return { ok: true, text: async () => JSON.stringify({ code: 0, data }) };
   };
-  const api = vm.runInNewContext(source+'\nbiliAt', { URL, fetch, AbortSignal });
+  const api = vm.runInNewContext(source+'\nbiliAt', { URL, fetch, AbortSignal, performance, setTimeout, clearTimeout });
   const signal = new AbortController().signal;
   return { calls, api, collect: n => api.collect(n, signal, () => {}) };
 }
+
+test('倒计时从选择的秒数开始，停止时立即取消', async () => {
+  const { api } = mock();
+  for (const seconds of [15, 30, 60]) {
+    const controller = new AbortController();
+    const updates = [];
+    const pending = api.wait(seconds, controller.signal, n => updates.push(n));
+    controller.abort();
+    await assert.rejects(pending, { name: 'AbortError' });
+    assert.deepEqual(updates, [seconds]);
+  }
+});
 
 test('34 条，第二页有重叠，保留不同消息中的相同链接', async () => {
   const items = Array.from({ length: 40 }, (_, i) => message(i + 1));
